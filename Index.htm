@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kilometre & Vehicle Expense Tracker</title>
+<meta name="theme-color" content="#111827">
+<link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;KM & Expense Tracker&quot;,&quot;short_name&quot;:&quot;KM Tracker&quot;,&quot;start_url&quot;:&quot;.&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#0b1220&quot;,&quot;theme_color&quot;:&quot;#0b1220&quot;}">
+<style>
+  :root{
+    --bg: #0b1220;
+    --panel:#0f172a;
+    --muted:#94a3b8;
+    --text:#e5e7eb;
+    --accent:#7c3aed;
+    --accent-2:#a78bfa;
+    --ok:#22c55e;
+    --warn:#f59e0b;
+    --err:#ef4444;
+    --card:#111827;
+    --ring: 0 0 0 3px color-mix(in oklab, var(--accent) 40%, transparent);
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f8fafc; --panel:#ffffff; --text:#0f172a; --muted:#475569; --card:#ffffff; }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Apple Color Emoji","Segoe UI Emoji";
+    background: radial-gradient(1200px 800px at 80% -10%, color-mix(in oklab, var(--accent) 20%, var(--bg)) 0%, var(--bg) 55%) fixed;
+    color:var(--text);
+  }
+  header{position:sticky;top:0;z-index:5;background:rgba(15,23,42,.7);backdrop-filter:saturate(140%) blur(10px);border-bottom:1px solid #1f2937}
+  .wrap{max-width:1100px;margin:auto;padding:16px}
+  .brand{display:flex;gap:12px;align-items:center}
+  .logo{width:34px;height:34px;border-radius:10px;background:
+        conic-gradient(from 210deg,var(--accent),var(--accent-2),var(--accent));
+        box-shadow:0 0 0 3px #0005 inset}
+  h1{font-size:18px;margin:0}
+  nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  nav button{
+    background:none;border:1px solid #334155;color:var(--text);padding:10px 14px;border-radius:12px;cursor:pointer;
+  }
+  nav button.active{border-color:transparent;background:linear-gradient(180deg,#7c3aed,#5b21b6);box-shadow:0 6px 18px #0006}
+  main{padding:24px 16px}
+  .grid{display:grid;gap:16px}
+  @media(min-width:900px){ .grid{grid-template-columns: 1.1fr .9fr} }
+  section.panel{background:var(--panel);border:1px solid #1f2937;border-radius:var(--radius);padding:16px}
+  h2{margin:0 0 12px 0;font-size:18px}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .field{flex:1 1 220px;display:flex;flex-direction:column;gap:6px}
+  label{font-size:12px;color:var(--muted)}
+  input,select,textarea{
+    background:var(--card);border:1px solid #334155;border-radius:12px;color:var(--text);padding:12px 12px;
+  }
+  input:focus,select:focus,textarea:focus{outline:none;box-shadow:var(--ring);border-color:transparent}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:12px;cursor:pointer;
+       background:linear-gradient(180deg, #8b5cf6, #7c3aed); color:white;padding:12px 14px}
+  .btn.secondary{background:#1f2937}
+  .btn.ghost{background:none;border:1px dashed #374151;color:var(--text)}
+  .btn.ok{background:linear-gradient(180deg,#22c55e,#16a34a)}
+  .btn.warn{background:linear-gradient(180deg,#f59e0b,#d97706)}
+  .btn.err{background:linear-gradient(180deg,#ef4444,#dc2626)}
+  .tag{font-size:12px;color:#e2e8f0;background:#1f2937;border:1px solid #334155;border-radius:999px;padding:4px 10px}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:10px;border-bottom:1px solid #1f2937;font-size:14px}
+  th{color:var(--muted);text-align:left}
+  .empty{color:var(--muted);text-align:center;padding:24px}
+  .hint{font-size:12px;color:var(--muted)}
+  .totals{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+  .chip{background:#1f2937;border:1px solid #334155;border-radius:10px;padding:8px 10px;font-size:13px}
+  .footer{opacity:.8;font-size:12px;margin-top:24px}
+  .inline-icon{width:16px;height:16px;display:inline-block;vertical-align:-3px}
+  .pill{display:inline-flex;gap:8px;align-items:center;background:#0b1020;border:1px solid #24304a;padding:10px 12px;border-radius:12px}
+  .danger{color:#fecaca}
+  .success{color:#bbf7d0}
+  .progress{height:8px;background:#111827;border-radius:999px;overflow:hidden}
+  .progress>span{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#16a34a)}
+  .qr{font-family:monospace}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <h1>KM & Vehicle Expense Tracker</h1>
+        <div class="hint">Private, offline-first. British English spellings. Kilometres all the way.</div>
+      </div>
+    </div>
+    <nav role="tablist" aria-label="Primary">
+      <button class="active" data-tab="trips">Trips</button>
+      <button data-tab="expenses">Expenses</button>
+      <button data-tab="export">Export</button>
+      <button data-tab="settings">Settings</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="tab-trips" class="grid" role="tabpanel">
+    <section class="panel">
+      <h2>Log a Trip</h2>
+      <div class="row">
+        <div class="field">
+          <label for="trip-date">Date & time</label>
+          <input type="datetime-local" id="trip-date">
+        </div>
+        <div class="field">
+          <label for="trip-purpose">Purpose / Notes</label>
+          <input id="trip-purpose" placeholder="Client visit, site handover, etc.">
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:6px">
+        <span class="tag">Choose a method</span>
+      </div>
+
+      <!-- Manual KM -->
+      <section class="panel" aria-label="Manual kilometres" style="margin-top:12px">
+        <div class="row">
+          <div class="field" style="max-width:220px">
+            <label for="manual-km">Manual kilometres</label>
+            <input id="manual-km" type="number" step="0.1" min="0" placeholder="e.g. 12.4">
+          </div>
+          <div class="field" style="max-width:220px">
+            <label> </label>
+            <button class="btn" id="add-manual">Add manual trip</button>
+          </div>
+        </div>
+        <div class="hint">Use odometer or known distance.</div>
+      </section>
+
+      <!-- Two Locations -->
+      <section class="panel" aria-label="Two locations" style="margin-top:12px">
+        <div class="row">
+          <div class="field">
+            <label for="from">From</label>
+            <input id="from" placeholder="Street, suburb">
+          </div>
+          <div class="field">
+            <label for="to">To</label>
+            <input id="to" placeholder="Street, suburb">
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn" id="calc-route">Calculate & add</button>
+          <span class="hint" id="route-hint">Uses OSRM driving distance when available; falls back to straight-line.</span>
+        </div>
+        <div class="progress" style="margin-top:8px;display:none" id="route-progress"><span style="width:0%"></span></div>
+        <div class="hint" id="geocode-status"></div>
+      </section>
+
+      <!-- Start/Stop -->
+      <section class="panel" aria-label="Live tracking" style="margin-top:12px">
+        <div class="row">
+          <button class="btn ok" id="start-track">Start driving</button>
+          <button class="btn warn" id="pause-track" disabled>Pause</button>
+          <button class="btn err" id="stop-track" disabled>Stop & save</button>
+          <span class="pill"><svg class="inline-icon" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/></svg> <span id="live-km">0.00</span> km</span>
+        </div>
+        <div class="hint" id="track-hint">Requires location permission. Distance is computed from your GPS trail (Haversine).</div>
+      </section>
+    </section>
+
+    <section class="panel">
+      <h2>Trips</h2>
+      <div class="totals">
+        <div class="chip">This month: <strong id="sum-month">0.0</strong> km</div>
+        <div class="chip">Year to date: <strong id="sum-ytd">0.0</strong> km</div>
+        <div class="chip">All time: <strong id="sum-all">0.0</strong> km</div>
+      </div>
+      <table id="trips-table" aria-label="Trips table">
+        <thead><tr>
+          <th>Date</th><th>Method</th><th>From → To / Notes</th><th>KM</th><th></th>
+        </tr></thead>
+        <tbody id="trips-body"><tr><td colspan="5" class="empty">No trips yet.</td></tr></tbody>
+      </table>
+    </section>
+  </div>
+
+  <div id="tab-expenses" class="grid" role="tabpanel" hidden>
+    <section class="panel">
+      <h2>Add an Expense</h2>
+      <div class="row">
+        <div class="field">
+          <label for="exp-date">Date</label>
+          <input type="date" id="exp-date">
+        </div>
+        <div class="field">
+          <label for="exp-cat">Category</label>
+          <select id="exp-cat">
+            <option>Fuel</option>
+            <option>Service & maintenance</option>
+            <option>Tyres</option>
+            <option>Tolls</option>
+            <option>Insurance</option>
+            <option>Registration</option>
+            <option>Parking</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="exp-amt">Amount (AUD)</label>
+          <input id="exp-amt" type="number" step="0.01" min="0" placeholder="e.g. 79.95">
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="exp-notes">Notes</label>
+          <input id="exp-notes" placeholder="BP Clyde North, 98RON, docket #...">
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="exp-file">Attach receipt/photo (JPG/PNG/PDF)</label>
+          <input id="exp-file" type="file" accept="image/*,.pdf" capture="environment" />
+          <div class="hint">You can snap a photo on mobile. Files are stored locally.</div>
+        </div>
+        <div class="field" style="max-width:220px">
+          <label>OCR</label>
+          <button class="btn secondary" id="btn-ocr" disabled>Read amount from receipt</button>
+          <div class="hint" id="ocr-status"></div>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn" id="add-expense">Add expense</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Expenses</h2>
+      <div class="totals">
+        <div class="chip">This month: <strong id="exp-month">$0.00</strong></div>
+        <div class="chip">Year to date: <strong id="exp-ytd">$0.00</strong></div>
+        <div class="chip">All time: <strong id="exp-all">$0.00</strong></div>
+      </div>
+      <table id="exp-table" aria-label="Expenses table">
+        <thead><tr>
+          <th>Date</th><th>Category</th><th>Notes</th><th>Amount</th><th>File</th><th></th>
+        </tr></thead>
+        <tbody id="exp-body"><tr><td colspan="6" class="empty">No expenses yet.</td></tr></tbody>
+      </table>
+    </section>
+  </div>
+
+  <div id="tab-export" role="tabpanel" hidden>
+    <section class="panel">
+      <h2>Export & Reports</h2>
+      <div class="row">
+        <div class="field" style="max-width:260px">
+          <label for="year">Tax year</label>
+          <input id="year" type="number" min="2000" step="1" value="">
+        </div>
+        <div class="field" style="max-width:260px">
+          <label>&nbsp;</label>
+          <button class="btn" id="btn-export-xlsx">Export to Excel</button>
+        </div>
+        <div class="field" style="max-width:260px">
+          <label>&nbsp;</label>
+          <button class="btn secondary" id="btn-export-csv">Export CSV (Trips & Expenses)</button>
+        </div>
+      </div>
+      <div class="hint">Exports include detailed rows and monthly subtotals. Ideal for ATO records.</div>
+    </section>
+  </div>
+
+  <div id="tab-settings" role="tabpanel" hidden>
+    <section class="panel">
+      <h2>Settings</h2>
+      <div class="row">
+        <div class="field">
+          <label for="home-addr">Home/base address (optional)</label>
+          <input id="home-addr" placeholder="Used as quick 'From'">
+        </div>
+        <div class="field">
+          <label for="provider">Driving distance provider</label>
+          <select id="provider">
+            <option value="osrm" selected>OSRM (public demo)</option>
+            <option value="haversine">Straight-line (fallback)</option>
+          </select>
+          <div class="hint">OSRM gives real road distance via a public demo server. If it’s unavailable, we’ll fall back to straight-line.</div>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn ghost danger" id="wipe">Erase all data</button>
+        <div class="hint">This clears trips, expenses and files from your browser only.</div>
+      </div>
+      <div class="footer">Geocoding via Nominatim (OSM). Routing via OSRM demo. © OpenStreetMap contributors. Keep personal copies of exports for tax records.</div>
+    </section>
+  </div>
+</main>
+
+<!-- Libraries (lightweight CDNs) -->
+<script src="https://cdn.jsdelivr.net/npm/idb-keyval@6/dist/umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<script>
+/* ---------- Utilities ---------- */
+const db = {
+  trips: new idbKeyval.Store('km-db','trips'),
+  expenses: new idbKeyval.Store('km-db','expenses'),
+  files: new idbKeyval.Store('km-db','files'),
+  meta: new idbKeyval.Store('km-db','meta')
+};
+const fmtMoney = n => (n||0).toLocaleString('en-AU',{style:'currency',currency:'AUD'});
+const fmtKm = n => (n||0).toFixed(2);
+const todayLocalISO = () => {
+  const d = new Date();
+  const off = d.getTimezoneOffset();
+  const local = new Date(d.getTime() - off*60000);
+  return local.toISOString().slice(0,16);
+};
+const monthKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+
+const haversineKm = (a,b)=>{
+  const R=6371;
+  const toRad = x=>x*Math.PI/180;
+  const dLat=toRad(b.lat-a.lat), dLon=toRad(b.lon-a.lon);
+  const s1=Math.sin(dLat/2)**2 + Math.cos(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(s1));
+};
+
+async function geocode(q){
+  const u = new URL('https://nominatim.openstreetmap.org/search');
+  u.searchParams.set('q', q);
+  u.searchParams.set('format','json');
+  u.searchParams.set('limit','1');
+  const res = await fetch(u.toString(), {headers:{'Accept':'application/json','User-Agent':'KM-Tracker/1.0 (Private use)'}});
+  if(!res.ok) throw new Error('Geocoding failed');
+  const j = await res.json();
+  if(!j.length) throw new Error('Address not found');
+  return {lat:+j[0].lat, lon:+j[0].lon, disp:j[0].display_name};
+}
+
+async function osrmDistanceKm(a,b){
+  const url = `https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`;
+  const r = await fetch(url);
+  if(!r.ok) throw new Error('OSRM unavailable');
+  const j = await r.json();
+  if(!j.routes?.length) throw new Error('No route');
+  return j.routes[0].distance/1000; // metres→km
+}
+
+/* ---------- Tabs ---------- */
+const tabs = [...document.querySelectorAll('nav button')];
+const panels = {
+  trips: document.getElementById('tab-trips'),
+  expenses: document.getElementById('tab-expenses'),
+  export: document.getElementById('tab-export'),
+  settings: document.getElementById('tab-settings'),
+};
+tabs.forEach(b=>b.addEventListener('click',()=>{
+  tabs.forEach(t=>t.classList.remove('active'));
+  b.classList.add('active');
+  Object.values(panels).forEach(p=>p.hidden=true);
+  panels[b.dataset.tab].hidden=false;
+}));
+
+/* ---------- Initialise defaults ---------- */
+document.getElementById('trip-date').value = todayLocalISO();
+document.getElementById('exp-date').valueAsDate = new Date();
+document.getElementById('year').value = new Date().getFullYear();
+
+(async()=>{
+  const home = await idbKeyval.get('home', db.meta);
+  const provider = await idbKeyval.get('provider', db.meta) || 'osrm';
+  if(home) document.getElementById('home-addr').value = home;
+  document.getElementById('provider').value = provider;
+  renderTrips(); renderExpenses(); sumChips();
+})();
+
+/* ---------- Trips: manual ---------- */
+document.getElementById('add-manual').addEventListener('click', async ()=>{
+  const km = parseFloat(document.getElementById('manual-km').value);
+  if(!(km>0)) return alert('Enter kilometres greater than 0.');
+  const when = new Date(document.getElementById('trip-date').value || Date.now()).toISOString();
+  const purpose = document.getElementById('trip-purpose').value?.trim() || '';
+  const trip = {id:crypto.randomUUID(), when, method:'Manual', from:null, to:null, km, notes:purpose};
+  await idbKeyval.set(trip.id, trip, db.trips);
+  document.getElementById('manual-km').value='';
+  await renderTrips(); sumChips();
+});
+
+/* ---------- Trips: two locations ---------- */
+const geocodeStatus = document.getElementById('geocode-status');
+const routeProg = document.getElementById('route-progress');
+const routeBar = routeProg.querySelector('span');
+
+document.getElementById('calc-route').addEventListener('click', async ()=>{
+  const from = document.getElementById('from').value.trim() || (document.getElementById('home-addr').value.trim());
+  const to = document.getElementById('to').value.trim();
+  const when = new Date(document.getElementById('trip-date').value || Date.now()).toISOString();
+  const purpose = document.getElementById('trip-purpose').value?.trim() || '';
+
+  if(!from || !to){ alert('Please enter both addresses (or set a Home address in Settings).'); return; }
+
+  geocodeStatus.textContent = 'Geocoding…'; routeProg.style.display='block'; routeBar.style.width='20%';
+  try{
+    const [A,B] = await Promise.all([geocode(from), geocode(to)]);
+    routeBar.style.width='50%';
+
+    let km, provider = (await idbKeyval.get('provider', db.meta)) || 'osrm';
+    try{
+      if(provider==='osrm'){
+        km = await osrmDistanceKm(A,B);
+      } else {
+        throw new Error('force haversine');
+      }
+    }catch(e){
+      km = haversineKm(A,B);
+      provider='haversine';
+    }
+    routeBar.style.width='90%';
+
+    const trip = {
+      id:crypto.randomUUID(),
+      when, method: provider==='osrm'?'Address (driving)':'Address (straight-line)',
+      from:A.disp, to:B.disp,
+      km:+km.toFixed(2),
+      notes: purpose
+    };
+    await idbKeyval.set(trip.id, trip, db.trips);
+    geocodeStatus.textContent = `Added ${fmtKm(trip.km)} km (${trip.method}).`;
+    routeBar.style.width='100%';
+    setTimeout(()=>{ routeProg.style.display='none'; routeBar.style.width='0%'; }, 700);
+    document.getElementById('from').value=''; document.getElementById('to').value='';
+    await renderTrips(); sumChips();
+  }catch(err){
+    geocodeStatus.textContent = 'Could not calculate distance. Check the addresses and try again.';
+    routeProg.style.display='none'; routeBar.style.width='0%';
+  }
+});
+
+/* ---------- Trips: live tracking ---------- */
+let watchId=null, trackPoints=[], tracking=false, paused=false, liveKm=0;
+
+function posToPoint(pos){ return {lat: pos.coords.latitude, lon: pos.coords.longitude, t: pos.timestamp}; }
+function recomputeLiveKm(){
+  let d=0;
+  for(let i=1;i<trackPoints.length;i++){
+    d+=haversineKm(trackPoints[i-1], trackPoints[i]);
+  }
+  liveKm=d;
+  document.getElementById('live-km').textContent = fmtKm(liveKm);
+}
+
+document.getElementById('start-track').addEventListener('click', ()=>{
+  if(tracking) return;
+  trackPoints=[]; liveKm=0; paused=false; tracking=true;
+  document.getElementById('pause-track').disabled=false;
+  document.getElementById('stop-track').disabled=false;
+  document.getElementById('start-track').disabled=true;
+  const opts = {enableHighAccuracy:true, maximumAge:1000, timeout:15000};
+  watchId = navigator.geolocation.watchPosition(
+    (pos)=>{ if(!paused){ trackPoints.push(posToPoint(pos)); recomputeLiveKm(); }},
+    (err)=>{ alert('Location error: '+err.message); },
+    opts
+  );
+});
+
+document.getElementById('pause-track').addEventListener('click', ()=>{
+  if(!tracking) return;
+  paused = !paused;
+  document.getElementById('pause-track').textContent = paused ? 'Resume' : 'Pause';
+});
+
+document.getElementById('stop-track').addEventListener('click', async ()=>{
+  if(!tracking) return;
+  navigator.geolocation.clearWatch(watchId);
+  document.getElementById('pause-track').disabled=true;
+  document.getElementById('stop-track').disabled=true;
+  document.getElementById('start-track').disabled=false;
+  tracking=false;
+  const when = new Date(document.getElementById('trip-date').value || Date.now()).toISOString();
+  const purpose = document.getElementById('trip-purpose').value?.trim() || '';
+  const trip = {id:crypto.randomUUID(), when, method:'Live GPS', from:null, to:null, km:+liveKm.toFixed(2), notes: purpose};
+  await idbKeyval.set(trip.id, trip, db.trips);
+  trackPoints=[]; liveKm=0; document.getElementById('live-km').textContent='0.00';
+  await renderTrips(); sumChips();
+});
+
+/* ---------- Render trips & totals ---------- */
+async function renderTrips(){
+  const keys = await idbKeyval.keys(db.trips);
+  const rows = [];
+  for(const k of keys){
+    rows.push(await idbKeyval.get(k, db.trips));
+  }
+  rows.sort((a,b)=> new Date(b.when)-new Date(a.when));
+  const tbody=document.getElementById('trips-body');
+  if(!rows.length){ tbody.innerHTML = '<tr><td colspan="5" class="empty">No trips yet.</td></tr>'; return; }
+  tbody.innerHTML = rows.map(r=>`
+  <tr>
+    <td>${new Date(r.when).toLocaleString()}</td>
+    <td>${r.method}</td>
+    <td>${r.from ? `${r.from} → ${r.to}` : (r.notes||'—')}</td>
+    <td>${fmtKm(r.km)}</td>
+    <td><button class="btn ghost" data-del-trip="${r.id}">Delete</button></td>
+  </tr>`).join('');
+  tbody.querySelectorAll('[data-del-trip]').forEach(b=>b.addEventListener('click', async ()=>{
+    await idbKeyval.del(b.dataset.delTrip, db.trips);
+    renderTrips(); sumChips();
+  }));
+}
+
+async function sumChips(){
+  const keys = await idbKeyval.keys(db.trips);
+  let all=0, ytd=0, mon=0;
+  const now=new Date(), y=now.getFullYear(), m=now.getMonth();
+  for(const k of keys){
+    const r = await idbKeyval.get(k, db.trips);
+    all += r.km;
+    const d = new Date(r.when);
+    if(d.getFullYear()===y) ytd+=r.km;
+    if(d.getFullYear()===y && d.getMonth()===m) mon+=r.km;
+  }
+  document.getElementById('sum-all').textContent = fmtKm(all);
+  document.getElementById('sum-ytd').textContent = fmtKm(ytd);
+  document.getElementById('sum-month').textContent = fmtKm(mon);
+}
+
+/* ---------- Expenses ---------- */
+let currentFileBlob=null, currentFileName='';
+
+document.getElementById('exp-file').addEventListener('change', (e)=>{
+  currentFileBlob = e.target.files?.[0] || null;
+  currentFileName = currentFileBlob?.name || '';
+  document.getElementById('btn-ocr').disabled = !currentFileBlob;
+  document.getElementById('ocr-status').textContent = currentFileBlob ? `Selected: ${currentFileBlob.name}` : '';
+});
+
+document.getElementById('btn-ocr').addEventListener('click', async ()=>{
+  if(!currentFileBlob) return;
+  const status = document.getElementById('ocr-status');
+  status.textContent = 'Reading receipt…';
+  try{
+    const worker = await Tesseract.createWorker('eng');
+    const { data:{ text } } = await worker.recognize(currentFileBlob);
+    await worker.terminate();
+    // Look for amounts like 123.45
+    const m = text.match(/\b(\d{1,3}(?:,\d{3})*|\d+)\.\d{2}\b/g);
+    if(m && m.length){
+      const nums = m.map(s=>parseFloat(s.replace(/,/g,''))).sort((a,b)=>b-a);
+      document.getElementById('exp-amt').value = nums[0].toFixed(2);
+      status.textContent = `Detected $${nums[0].toFixed(2)} (highest figure)`;
+    }else{
+      status.textContent = 'Could not find an amount; please type it in.';
+    }
+  }catch(e){
+    status.textContent = 'OCR failed. Try a clearer photo.';
+  }
+});
+
+document.getElementById('add-expense').addEventListener('click', async ()=>{
+  const d = document.getElementById('exp-date').value;
+  const cat = document.getElementById('exp-cat').value;
+  const amt = parseFloat(document.getElementById('exp-amt').value);
+  const notes = document.getElementById('exp-notes').value.trim();
+  if(!d || !(amt>0)){ alert('Enter a date and a positive amount.'); return; }
+  const id = crypto.randomUUID();
+  let fileId=null;
+  if(currentFileBlob){
+    fileId = crypto.randomUUID();
+    await idbKeyval.set(fileId, {name: currentFileName, blob: currentFileBlob}, db.files);
+    currentFileBlob=null; currentFileName='';
+    document.getElementById('exp-file').value='';
+    document.getElementById('btn-ocr').disabled=true;
+    document.getElementById('ocr-status').textContent='';
+  }
+  const exp = {id, date:d, cat, amt:+amt.toFixed(2), notes, fileId};
+  await idbKeyval.set(id, exp, db.expenses);
+  document.getElementById('exp-amt').value='';
+  document.getElementById('exp-notes').value='';
+  renderExpenses(); sumExpenseChips();
+});
+
+async function renderExpenses(){
+  const keys = await idbKeyval.keys(db.expenses);
+  const rows = [];
+  for(const k of keys) rows.push(await idbKeyval.get(k, db.expenses));
+  rows.sort((a,b)=> new Date(b.date)-new Date(a.date));
+  const tbody=document.getElementById('exp-body');
+  if(!rows.length){ tbody.innerHTML = '<tr><td colspan="6" class="empty">No expenses yet.</td></tr>'; return; }
+  tbody.innerHTML = rows.map(r=>`
+  <tr>
+    <td>${new Date(r.date).toLocaleDateString()}</td>
+    <td>${r.cat}</td>
+    <td>${r.notes||'—'}</td>
+    <td>${fmtMoney(r.amt)}</td>
+    <td>${r.fileId?`<button class="btn ghost" data-dl="${r.fileId}">View</button>`:'—'}</td>
+    <td><button class="btn ghost" data-del-exp="${r.id}">Delete</button></td>
+  </tr>`).join('');
+  tbody.querySelectorAll('[data-del-exp]').forEach(b=>b.addEventListener('click', async ()=>{
+    const e = await idbKeyval.get(b.dataset.delExp, db.expenses);
+    if(e?.fileId) await idbKeyval.del(e.fileId, db.files);
+    await idbKeyval.del(b.dataset.delExp, db.expenses);
+    renderExpenses(); sumExpenseChips();
+  }));
+  tbody.querySelectorAll('[data-dl]').forEach(b=>b.addEventListener('click', async ()=>{
+    const f = await idbKeyval.get(b.dataset.dl, db.files);
+    const url = URL.createObjectURL(f.blob);
+    const a = Object.assign(document.createElement('a'), {href:url, download:f.name||'receipt'});
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 1000);
+  }));
+  sumExpenseChips();
+}
+
+async function sumExpenseChips(){
+  const keys = await idbKeyval.keys(db.expenses);
+  let all=0, ytd=0, mon=0;
+  const now=new Date(), y=now.getFullYear(), m=now.getMonth();
+  for(const k of keys){
+    const r = await idbKeyval.get(k, db.expenses); const d=new Date(r.date);
+    all+=r.amt; if(d.getFullYear()===y) ytd+=r.amt; if(d.getFullYear()===y && d.getMonth()===m) mon+=r.amt;
+  }
+  document.getElementById('exp-all').textContent = fmtMoney(all);
+  document.getElementById('exp-ytd').textContent = fmtMoney(ytd);
+  document.getElementById('exp-month').textContent = fmtMoney(mon);
+}
+
+/* ---------- Export ---------- */
+function rowsForTrips(all){
+  return all.map(t=>({
+    Date:new Date(t.when).toLocaleString(),
+    Method:t.method,
+    From:t.from||'',
+    To:t.to||'',
+    Notes:t.notes||'',
+    KM:t.km
+  }));
+}
+function rowsForExpenses(all){
+  return all.map(e=>({
+    Date:new Date(e.date).toLocaleDateString(),
+    Category:e.cat,
+    Notes:e.notes||'',
+    Amount:e.amt
+  }));
+}
+
+async function getAll(store){
+  const keys = await idbKeyval.keys(store);
+  const arr = [];
+  for(const k of keys) arr.push(await idbKeyval.get(k, store));
+  return arr;
+}
+
+document.getElementById('btn-export-xlsx').addEventListener('click', async ()=>{
+  const trips = (await getAll(db.trips)).sort((a,b)=> new Date(a.when)-new Date(b.when));
+  const exps = (await getAll(db.expenses)).sort((a,b)=> new Date(a.date)-new Date(b.date));
+  const wb = XLSX.utils.book_new();
+  const shTrips = XLSX.utils.json_to_sheet(rowsForTrips(trips));
+  const shExp = XLSX.utils.json_to_sheet(rowsForExpenses(exps));
+  XLSX.utils.book_append_sheet(wb, shTrips, 'Trips');
+  XLSX.utils.book_append_sheet(wb, shExp, 'Expenses');
+  const fname = `km-expenses-${new Date().toISOString().slice(0,10)}.xlsx`;
+  XLSX.writeFile(wb, fname);
+});
+
+document.getElementById('btn-export-csv').addEventListener('click', async ()=>{
+  const trips = rowsForTrips((await getAll(db.trips)));
+  const exps = rowsForExpenses((await getAll(db.expenses)));
+
+  function toCSV(rows){
+    if(!rows.length) return '';
+    const cols = Object.keys(rows[0]);
+    const head = cols.join(',');
+    const body = rows.map(r=> cols.map(c=>{
+      const v = r[c];
+      if(v==null) return '';
+      const s = String(v).replaceAll('"','""');
+      return /[",\n]/.test(s)?`"${s}"`:s;
+    }).join(',')).join('\n');
+    return head+'\n'+body;
+  }
+
+  const zip = [
+    {name:'trips.csv', data: toCSV(trips)},
+    {name:'expenses.csv', data: toCSV(exps)}
+  ];
+  // Offer two separate downloads (simple)
+  zip.forEach(({name,data})=>{
+    const url = URL.createObjectURL(new Blob([data],{type:'text/csv'}));
+    const a = Object.assign(document.createElement('a'), {href:url, download:name});
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 1000);
+  });
+});
+
+/* ---------- Settings ---------- */
+document.getElementById('home-addr').addEventListener('change', e=>{
+  idbKeyval.set('home', e.target.value.trim(), db.meta);
+});
+document.getElementById('provider').addEventListener('change', e=>{
+  idbKeyval.set('provider', e.target.value, db.meta);
+});
+
+/* ---------- Dangerous wipe ---------- */
+document.getElementById('wipe').addEventListener('click', async ()=>{
+  if(!confirm('Erase ALL trips, expenses and files from this browser?')) return;
+  await Promise.all([
+    idbKeyval.clear(db.trips),
+    idbKeyval.clear(db.expenses),
+    idbKeyval.clear(db.files)
+  ]);
+  renderTrips(); renderExpenses(); sumChips(); sumExpenseChips();
+  alert('Data cleared.');
+});
+
+/* ---------- Tiny service worker (offline) ---------- */
+if('serviceWorker' in navigator){
+  const sw = `
+    const CACHE = 'km-cache-v1';
+    const ASSETS = ['.', location.href];
+    self.addEventListener('install', e=>{
+      e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));
+    });
+    self.addEventListener('activate', e=>e.waitUntil(self.clients.claim()));
+    self.addEventListener('fetch', e=>{
+      const u = new URL(e.request.url);
+      if(u.origin===location.origin){
+        e.respondWith(caches.match(e.request).then(r=> r || fetch(e.request).then(res=>{
+          const copy = res.clone();
+          caches.open(CACHE).then(c=>c.put(e.request, copy));
+          return res;
+        }).catch(()=>caches.match('.'))));
+      }
+    });
+  `;
+  const blob = new Blob([sw],{type:'text/javascript'});
+  const url = URL.createObjectURL(blob);
+  navigator.serviceWorker.register(url);
+}
+</script>
+</body>
+</html>
